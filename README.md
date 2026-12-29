@@ -1,160 +1,130 @@
 # memory-form
 
-[![Build Status](https://travis-ci.com/Seolhun/memory-form.svg?branch=master)](https://travis-ci.com/Seolhun/memory-form)
+Track field values, validate edits, and undo or redo changes to a form. The core works independently of React. The hooks keep the same form instance across renders when their inputs stay stable.
 
-## Goal
+## Install
 
-- Memorizing values
-- Time travel changing value
-- Multi support framework
-
-## How to use
-
+The published alpha reads `window` at import time. If your app uses server-side rendering, import these packages only on the client.
 
 ```bash
-# For JS
-npm install @seolhun/memory-form
-
-# For React
-npm install @seolhun/memory-form-hooks
+npm install @seolhun/memory-form@0.1.4-alpha.0
 ```
 
-### Javascript
+For the React examples, add the hooks to a React 16 app. These examples use React and React DOM 16.14.0.
 
+```bash
+npm install @seolhun/memory-form-hooks@0.1.4-alpha.0
+```
+
+## Core
+
+### Validate a field
+
+Return an empty string for a valid value or a message for an invalid one. Read `hasError` on the field and `error` on its snapshot.
 
 ```ts
-// FormValue
 import { FormValue } from '@seolhun/memory-form';
 
-const formValue = new FormValue<number>(0, {
-  onValidation: (value: number) => {
-    if (value > 10) {
-      return 'Over 10';
-    }
-    return '';
-  },
+const score = new FormValue<number>(0, {
+  onValidation: value => (value > 10 ? 'Over 10' : ''),
 });
-formValue.value; // 0
-formValue.setValue(11)
-formValue.hasError; // true
-formValue.error; // 'Over 10';
-formValue.toValue().hasError; // true
-formValue.toValue().error; // 'Over 10';
+
+score.setValue(11);
+console.log(score.value, score.hasError, score.toValue().error); // 11 true 'Over 10'
 ```
 
+### Undo and redo an edit
+
+Update only the field that changed. `value()` returns the current values and `toValue()` includes validation details for each field.
+
 ```ts
-// FormGroup
 import { FormGroup } from '@seolhun/memory-form';
 
-interface User {
-  name: string;
-  age: number;
-}
-
-const user = {
-  name: 'seol',
-  age: 20,
-};
-
-const formGroup = new FormGroup<User>(user,
-  age: {
-    onValidation: (newValue) => {
-      if (newValue !== 20) {
-        return 'Has Changed';
-      }
-      return '';
-    },
-  },
+const user = { name: 'seol', age: 20 };
+const group = new FormGroup<typeof user>(user, {
+  age: { onValidation: value => (value === 20 ? '' : 'Age changed') },
 });
-formGroup.form.name.value; // 'seol'
-formGroup.form.age.toValue().value; // 20
-Object.assign(user, {
-  age: 25,
-});
-formGroup.setValue(user)
-formGroup.form.age.error; // 'Has Changed';
-formGroup.toValue().age.error; // 'Has Changed';
 
-// undo
-formGroup.undo();
-formGroup.form.age.toValue().value; // 20
-// redo
-formGroup.redo();
-formGroup.form.age.toValue().value; // 25
+group.setValue({ age: 25 });
+console.log(group.value().age, group.toValue().age.error); // 25 'Age changed'
+group.undo();
+console.log(group.value().age); // 20
+group.redo();
+console.log(group.value().age); // 25
 ```
 
-### React
+In this alpha, `FormGroup.setValue()` skips falsy updates such as `0`, `false`, and `''`.
 
-```ts
-// useFormValue
+## React
+
+Call the hooks inside a component. Keep the initial values and validation objects stable so a render preserves the form history. After each edit, copy the new value into React state to refresh the display.
+
+### Show a validation message
+
+```tsx
+import * as React from 'react';
 import { useFormValue } from '@seolhun/memory-form-hooks';
 
-const formValue = useFormValue<number>(0, {
-  onValidation: (value: number) => {
-    if (value > 10) {
-      return 'Over 10';
-    }
-    return '';
-  },
-});
-formValue.value(); // 0
-formValue.setValue(11)
-formValue.hasError; // true
-formValue.error; // 'Over 10';
-formValue.toValue().hasError; // true
-formValue.toValue().error; // 'Over 10';
+const rules = { onValidation: (value: number) => (value > 10 ? 'Over 10' : '') };
+
+export function Score() {
+  const score = useFormValue<number>(0, rules);
+  const [field, setField] = React.useState(score.toValue());
+
+  function changeScore() {
+    score.setValue(11);
+    setField(score.toValue());
+  }
+
+  return (
+    <>
+      <button type="button" onClick={changeScore}>Set score to 11</button>
+      <output>{field.value} {field.error}</output>
+    </>
+  );
+}
 ```
 
-```ts
+### Step through form history
+
+Click **Set age to 25**, **Undo**, then **Redo**. The displayed age changes from 20 to 25, back to 20, then to 25 again.
+
+```tsx
+import * as React from 'react';
 import { useFormGroup } from '@seolhun/memory-form-hooks';
 
-// useFormGroup
-interface User {
-  name: string;
-  age: number;
+const user = { name: 'seol', age: 20 };
+
+export function AgeHistory() {
+  const group = useFormGroup<typeof user>(user);
+  const [age, setAge] = React.useState(group.value().age);
+
+  function apply(edit: () => void) {
+    edit();
+    setAge(group.value().age);
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => apply(() => group.setValue({ age: 25 }))}>
+        Set age to 25
+      </button>
+      <button type="button" onClick={() => apply(group.undo)}>Undo</button>
+      <button type="button" onClick={() => apply(group.redo)}>Redo</button>
+      <output>{age}</output>
+    </>
+  );
 }
-
-const user = {
-  name: 'seol',
-  age: 20,
-};
-
-const formGroup = useFormGroup<User>(user,
-  age: {
-    onValidation: (newValue) => {
-      if (newValue !== 20) {
-        return 'Has Changed';
-      }
-      return '';
-    },
-  },
-});
-formGroup.value(); // { "name":"selhun", "age": 20 }
-formGroup.form.name.value; // 'seol'
-formGroup.form.age.toValue().value; // 20
-Object.assign(user, {
-  age: 25,
-});
-formGroup.setValue(user)
-formGroup.form.age.error; // 'Has Changed';
-formGroup.toValue().age.error; // 'Has Changed';
 ```
 
-## Scripts
+## Repository scripts
 
-#### Build
+Run these commands from the repository root.
 
 ```bash
 npm ci
 npm run bs
 npm run build
-```
-
-#### Test
-
-```bash
 npm run test
-```
-
-```bash
 npm run lint
+```
