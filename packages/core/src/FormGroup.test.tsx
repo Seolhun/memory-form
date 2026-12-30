@@ -159,6 +159,34 @@ describe('FormGroup Test', () => {
     expect(formGroup.form.age.value).toBe(lastValue.age);
   });
 
+  test('redo keeps the previous value available to undo again', () => {
+    const formGroup = new FormGroup({ name: 'first' });
+    formGroup.setValue({ name: 'second' });
+    for (let i = 0; i < 3; i++) {
+      formGroup.undo();
+      expect(formGroup.value().name).toBe('first');
+      formGroup.redo();
+      expect(formGroup.value().name).toBe('second');
+    }
+  });
+
+  test('history restores falsy field values as well as filled-in ones', () => {
+    const formGroup = new FormGroup({ name: '', age: 0 });
+    formGroup.setValue({ name: 'new', age: 1 }).undo();
+    expect(formGroup.value()).toEqual({ name: '', age: 0 });
+    formGroup.redo().undo();
+    expect(formGroup.value()).toEqual({ name: '', age: 0 });
+  });
+
+  test('editing after undo discards the old redo branch', () => {
+    const formGroup = new FormGroup({ name: 'first' });
+    formGroup.setValue({ name: 'second' }).setValue({ name: 'third' });
+    formGroup.undo().setValue({ name: 'replacement' }).redo();
+    expect(formGroup.value().name).toBe('replacement');
+    formGroup.undo().redo();
+    expect(formGroup.value().name).toBe('replacement');
+  });
+
   test('snapshots', () => {
     const originValue = {
       name: 'seol',

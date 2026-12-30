@@ -152,7 +152,7 @@ class FormGroup<T> {
   private _handleGroupValues = (newValues: Partial<FormGroupValueProps<T>> = {}) => {
     Object.keys(this.form).forEach((key) => {
       const groupFormValue: FormValue<T[keyof T]> = this.form[key];
-      if (newValues[key]) {
+      if (Object.prototype.hasOwnProperty.call(newValues, key)) {
         const newValue: T[keyof T] = newValues[key];
         groupFormValue.setValue(newValue);
       }
@@ -173,7 +173,7 @@ class FormGroup<T> {
   };
 
   redo = () => {
-    const storedForm = this.snapshots.redo();
+    const storedForm = this.snapshots.redo(this.value());
     if (storedForm) {
       this._handleGroupValues(storedForm);
     }
