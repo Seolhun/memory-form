@@ -53,7 +53,7 @@ group.redo();
 console.log(group.value().age); // 25
 ```
 
-In this alpha, `FormGroup.setValue()` skips falsy updates such as `0`, `false`, and `''`.
+The published 0.1.4-alpha.0 skips falsy updates such as `0`, `false`, and `''`.
 
 ## React
 
