@@ -1,37 +1,29 @@
 import { Queue } from './Queue';
 import AbstractQueue from './AbstractQueue';
-import ArrayQueue from './ArrayQueue';
 
 class MemoryQueue<T> extends AbstractQueue<T> implements Queue<T> {
-  private histories: ArrayQueue<T>;
+  private histories: T[] = [];
 
-  constructor(items: T[] = [], maxSize: number = 20) {
-    super(items, maxSize);
-    this.histories = new ArrayQueue<T>();
+  push(...items: T[]) {
+    this.histories.length = 0;
+    return super.push(...items);
   }
 
-  /**
-   * @name Methods
-   */
   undo(currentItem: T) {
-    if (!this.isEmpty) {
-      const item = this.pop();
-      if (item) {
-        this.histories.push(currentItem);
-        return item;
-      }
+    if (this.isEmpty) {
+      return null;
     }
-    return null;
+    this.histories.push(currentItem);
+    return this.pop();
   }
 
-  redo() {
-    if (!this.histories.isEmpty) {
-      const item = this.histories.pop();
-      if (item) {
-        return item;
-      }
+  redo(currentItem: T) {
+    if (!this.histories.length) {
+      return null;
     }
-    return null;
+    // A redo is not a new edit: keep any later values available to redo.
+    super.push(currentItem);
+    return this.histories.pop();
   }
 }
 
